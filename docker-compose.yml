@@ -1,0 +1,65 @@
+# version: '3.8'
+
+services:
+  claude-code:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: claude-code-secure
+
+    # 네트워크 격리 설정
+    networks:
+      - claude-isolated
+
+    # 볼륨 마운트
+    volumes:
+      # 로컬 프로젝트 디렉토리 마운트 (읽기/쓰기)
+      - ./projects:/workspace/projects
+
+      # 홈 디렉토리의 .claude 설정 (선택사항)
+      - ~/.claude:/root/.claude
+
+      # 네트워크 초기화 스크립트
+      - ./init-network.sh:/init-scripts/init-network.sh
+
+    # 보안 옵션
+    security_opt:
+      # AppArmor 프로필 적용 (선택사항)
+      - apparmor=docker-default
+
+    # 리소스 제한 (선택사항이지만 권장)
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+    # 대화형 모드
+    stdin_open: true
+    tty: true
+
+    # 진입 시 네트워크 규칙 초기화
+    entrypoint: |
+      /bin/bash -c "
+        /init-scripts/init-network.sh && \
+        echo 'Claude Code 환경 준비 완료!' && \
+        /bin/bash -i
+      "
+
+    # 환경 변수
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+
+networks:
+  # 격리된 네트워크 생성
+  claude-isolated:
+    driver: bridge
+    driver_opts:
+      # 내부 네트워크 전용 (외부 네트워크와 격리)
+      com.docker.network.driver.mtu: 1450
+    ipam:
+      config:
+        - subnet: 172.25.0.0/16

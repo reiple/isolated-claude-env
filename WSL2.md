@@ -1,0 +1,1 @@
+netsh interface portproxy add v4tov4 listenport=30022 listenaddress='0.0.0.0' connectport=30022 connectaddress=10.255.255.254
